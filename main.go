@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,6 +12,12 @@ import (
 
 	"go.uber.org/zap"
 )
+
+type Metric struct {
+	Name  string `json:"name"`
+	Value int    `json:"value"`
+	Unit  string `json:"unit"`
+}
 
 type Stats struct {
 	Accepted       int
@@ -142,6 +149,24 @@ func processFile(inputFile, outputFile string, batchSize, sampleSize int, logger
 			)
 			continue
 		}
+		var result Metric
+		err := json.Unmarshal([]byte(trimmedLine), &result)
+		if err != nil {
+			stats.Rejected += 1
+			logger.Warn("unable to parse line",
+				zap.String("app", "batch_sampler"),
+				zap.String("version", "0.1.0"),
+				zap.String("line", line),
+				zap.Time("warn_at", time.Now()),
+			)
+			continue
+		}
+		batch := make([]Metric, 0, batchSize)
+		batch = append(batch, Metric{
+			Name:  result.Name,
+			Value: result.Value,
+			Unit:  result.Unit,
+		})
 	}
 
 	err = scanner.Err()
